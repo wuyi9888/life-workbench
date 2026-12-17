@@ -4499,6 +4499,11 @@
         }
         break;
       }
+      case 'sync-dot-retry': {
+        if (!window.Sync) { toast('同步模块未加载'); break; }
+        runAutoSync(true);
+        break;
+      }
       case 'sync-now': {
         if (!window.Sync) { toast('同步模块未加载'); break; }
         toast('正在从云端拉取…');
@@ -4936,12 +4941,25 @@
     const n = Date.parse(t);
     return isNaN(n) ? 0 : n;
   }
-  function runAutoSync() {
+  function runAutoSync(manual) {
     if (!window.Sync) return;
     const c = Sync.getConfig();
-    if (!c.enabled || !c.apiKey || !c.binId) return;
+    if (!c.enabled || !c.apiKey) { if (manual) toast('云端同步还没开启（到「设置 → 云端同步」填 Token）'); return; }
+    if (!c.binId) {
+      if (manual) { // 还没建云端仓库：直接把本机推上去建一个
+        toast('正在把当前数据上传到云端…');
+        Sync.push(S()).then(function (r) { toast(r.ok ? '✅ 已开启同步并上传' : '⚠️ 上传失败：' + (r.reason || '')); });
+      }
+      return;
+    }
     Sync.pull().then(function (r) {
-      if (!r.ok || !r.state) return; // 网络/云端暂不可用：静默保留本机，下次打开再试
+      if (!r.ok || !r.state) {
+        if (manual) {
+          if (r.reason === 'empty') toast('云端暂无数据，改一点内容就会自动上传');
+          else toast('⚠️ 同步失败：' + (r.reason || '未知原因'));
+        }
+        return; // 网络/云端暂不可用：静默保留本机，下次打开再试
+      }
       const local = S(), remote = r.state;
       const localT = syncTimeOf(local), remoteT = syncTimeOf(remote);
       if (Store.isEmptyish(local)) {
@@ -4949,14 +4967,15 @@
         catch (e) { console.warn('云端数据合并失败', e); }
         return;
       }
-      if (!remoteT) return; // 云端是老格式（无时间戳）：保留本机，下次改动会自动带时间戳上传
+      if (!remoteT) { if (manual) toast('✅ 已连上云端'); return; } // 云端是老格式（无时间戳）：保留本机，下次改动会自动带时间戳上传
       if (remoteT > localT + 60000) {
         try { Store.replaceState(remote); ui.week = Store.isoWeek(); render(); toast('☁️ 云端有更新，已自动同步到本机'); }
         catch (e) { console.warn('云端数据合并失败', e); }
       } else if (localT > remoteT + 60000) {
         Sync.schedulePush(local); // 本机较新：补推一份到云端
-      }
-    }).catch(function () {});
+        if (manual) toast('🔄 本机较新，正在上传到云端…');
+      } else if (manual) toast('✅ 云端和本机一致，不用改');
+    }).catch(function (e) { if (manual) toast('⚠️ 同步失败：' + ((e && e.message) || '网络异常')); });
   }
 
   /* ---------- 首开提示条 ----------
@@ -4999,6 +5018,8 @@
     // 云端同步：注册状态回调 + 首屏自动拉取（打开即同步）
     if (window.Sync) {
       Sync.loadConfig();
+      let syncLastOp = '';       // 出错前那一步是「拉取」还是「推送」
+      let syncAutoRetried = false;
       Sync.onStatus(function (st) {
         const map = {
           pulling: ['🔄', '正在从云端拉取…'],
@@ -5010,9 +5031,21 @@
         const info = map[st.type] || ['☁️', '同步未开始'];
         ui.syncStatusText = info[1];
         const dot = $('#syncDot');
-        if (dot) { dot.textContent = info[0]; dot.title = '云端同步：' + info[1]; dot.className = 'sync-dot' + (st.type === 'error' ? ' err' : (st.type === 'synced' ? ' ok' : (st.type === 'pulling' || st.type === 'pushing' ? ' busy' : ''))); }
+        if (dot) { dot.textContent = info[0]; dot.title = '云端同步：' + info[1] + '（点一下重试）'; dot.className = 'sync-dot' + (st.type === 'error' ? ' err' : (st.type === 'synced' ? ' ok' : (st.type === 'pulling' || st.type === 'pushing' ? ' busy' : ''))); }
         const el = $('#syncStatus');
         if (el) el.textContent = info[1];
+        // 2026-12-18：出错时自动再试一次（网络抖动常见）；只试一次，避免狂刷
+        if (st.type === 'pulling' || st.type === 'pushing') syncLastOp = st.type;
+        if (st.type === 'error' && !syncAutoRetried) {
+          syncAutoRetried = true;
+          setTimeout(function () {
+            try {
+              if (syncLastOp === 'pushing') Sync.push(S());
+              else runAutoSync(false);
+            } catch (e) {}
+          }, 12000);
+        }
+        if (st.type === 'synced') syncAutoRetried = false;
       });
     }
     // 全局事件

@@ -835,11 +835,13 @@ label { font-size: 13px; color: var(--muted); font-weight: 600; display: block; 
   width: 30px; height: 30px;
   border-radius: 50%;
   font-size: 15px;
-  cursor: default;
+  cursor: pointer;
   background: var(--surface-2);
-  transition: background 0.2s, box-shadow 0.2s;
+  transition: background 0.2s, box-shadow 0.2s, transform 0.15s;
   user-select: none;
 }
+.sync-dot:hover { transform: scale(1.08); }
+.sync-dot:active { transform: scale(0.94); }
 .sync-dot.ok { background: rgba(16,185,129,0.14); box-shadow: 0 0 0 2px rgba(16,185,129,0.25) inset; }
 .sync-dot.busy { background: rgba(79,124,255,0.14); animation: syncPulse 1s infinite; }
 .sync-dot.err { background: rgba(239,68,68,0.14); box-shadow: 0 0 0 2px rgba(239,68,68,0.3) inset; }
