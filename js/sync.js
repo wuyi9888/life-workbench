@@ -114,12 +114,22 @@
   async function unwrap(blob, pass) {
     if (blob && blob._sync) {
       if (blob.enc) {
-        if (!pass) throw new Error('需要同步密码才能解密');
-        return decryptState(blob, pass);
+        if (!pass) throw new Error('云端数据是加密的，还缺「同步密码」（三件套里 $2a$10$ 开头那 60 位那串）');
+        try { return await decryptState(blob, pass); }
+        catch (e) { throw new Error('同步密码不对，云端数据解不开（要填三件套里 $2a$10$ 开头那串）'); }
       }
       return blob.data;
     }
     return blob;
+  }
+
+  // 2026-12-18：把底层报错翻成人话（换设备拉不到数据时能一眼看出卡在哪）
+  function errText(e) {
+    if (!e) return '未知错误';
+    const m = String(e.message || e);
+    if (e.name === 'AbortError' || /aborted/i.test(m)) return '网络超时（15 秒没响应），换个网络再试';
+    if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(m)) return '网络不通（连不上 api.github.com），换 Wi-Fi/流量再试';
+    return m;
   }
 
   /* ---------- 网络 ---------- */
@@ -151,6 +161,8 @@
     const p = PROVIDERS[cfg.provider];
     const res = await req(p.read(cfg.apiKey, cfg.binId));
     if (res.status === 404) return { notFound: true };
+    if (res.status === 401) throw new Error('Token 无效或没复制完整（401）—— 要完整的 40 位 ghp_…');
+    if (res.status === 403) throw new Error('GitHub 拒绝访问（403，可能被限流），等会儿再试');
     if (!res.ok) throw new Error('读取云端失败 ' + res.status);
     const j = await res.json();
     return { data: p.parseRead(j) };
@@ -158,6 +170,7 @@
   async function writeBin(env) {
     const p = PROVIDERS[cfg.provider];
     const res = await req(p.write(cfg.apiKey, cfg.binId, env));
+    if (res.status === 401) throw new Error('Token 无效或没复制完整（401）');
     if (!res.ok) throw new Error('写入云端失败 ' + res.status);
   }
 
@@ -170,18 +183,25 @@
       if (!c.binId) { emit({ type: 'idle' }); return { ok: false, reason: 'nobin' }; }
       const r = await readBin();
       if (r.notFound) { emit({ type: 'idle' }); return { ok: false, reason: 'empty' }; }
+      if (r.data && r.data.enc && !cryptoOK()) throw new Error('当前页面不是 https 或浏览器不支持解密，换个浏览器/用部署网址打开');
       const state = await unwrap(r.data, c.passphrase);
       emit({ type: 'synced' });
       return { ok: true, state: state };
     } catch (e) {
-      emit({ type: 'error', msg: e.message });
-      return { ok: false, reason: e.message };
+      const msg = errText(e);
+      emit({ type: 'error', msg: msg });
+      return { ok: false, reason: msg };
     }
   }
 
-  async function push(state) {
+  async function push(state, opts) {
     const c = getConfig();
     if (!c.enabled || !c.apiKey) return { ok: false, reason: 'disabled' };
+    // 2026-12-18 防冲库：本机是全新空白数据、又要往已有仓库推 → 拒推。
+    // （否则手机端没拉到数据时随便点一下保存，就会把云端的真数据覆盖成空白。）
+    if (!(opts && opts.force) && c.binId && global.Store && global.Store.isEmptyish && global.Store.isEmptyish(state)) {
+      return { ok: false, reason: '本机还是空白数据，已跳过上传（防止把云端冲掉）' };
+    }
     if (pushing) return { ok: false, reason: 'busy' };
     pushing = true; emit({ type: 'pushing' });
     try {
@@ -195,8 +215,9 @@
       emit({ type: 'synced' });
       return { ok: true };
     } catch (e) {
-      emit({ type: 'error', msg: e.message });
-      return { ok: false, reason: e.message };
+      const msg = errText(e);
+      emit({ type: 'error', msg: msg });
+      return { ok: false, reason: msg };
     } finally { pushing = false; }
   }
 

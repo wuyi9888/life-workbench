@@ -280,7 +280,9 @@
     if (!m) return false;
     if (!(empty(m.ideas) && empty(m.generated) && empty(m.materials) && empty(m.topics) && empty(m.publishes))) return false;
     if (!(st.camp && !st.camp.current && empty(st.camp.history) && empty(st.camp.candidates))) return false;
-    if (!(st.growth && !st.growth.records) || (st.growth && st.growth.records && Object.keys(st.growth.records).length)) return false;
+    // 2026-12-18 修：原来写成 !(st.growth && !st.growth.records) —— st.growth 恒存在，整条恒为真，
+    // 导致 isEmptyish 永远返回 false（新设备/清缓存后认不出「空白数据」，自动恢复失效、还可能反推空白冲云端）
+    if (st.growth && st.growth.records && Object.keys(st.growth.records).length) return false;
     if (!(st.habits && empty(st.habits.records))) return false;
     if (!(st.workout && empty(st.workout.records))) return false;
     return true;

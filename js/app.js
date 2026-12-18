@@ -3345,8 +3345,9 @@
     <div class="card">
       <h2>☁️ 云端同步（手机 / 电脑共享） ${syncBadge}</h2>
       <div class="note" style="line-height:1.8">
-        开启后数据自动存到云端，<strong>手机和电脑打开同一个部署网址</strong>即可同步编辑。两端需填写<strong>相同的 Token + 仓库 ID</strong>（若设了密码，两端密码也要一致）。<br>
-        <strong>⚠️「同步密码」建议留空。</strong>gist 是私有的，只有拿着 Token 的人能读，不加密一样安全；而一旦设了密码又忘记，云端数据就再也打不开（2026-09 已因此出过一次事故）。真要加密，请务必把密码抄到备忘录里。
+        开启后数据自动存到云端，<strong>手机和电脑打开同一个部署网址</strong>即可同步编辑。两端需填写<strong>相同的 Token + 仓库 ID + 同步密码</strong>（三样必须全部一致）。<br>
+        <strong>⚠️ 2026-12-18 更正：本工作台的云端数据是<u>加密</u>的</strong>——「同步密码」不是可选项，就是钥匙文件里 <code>$2a$10$…</code> 开头那 60 位那串，<strong>新手机必须一起填</strong>（留空会提示「缺同步密码」，拉不到数据）。<br>
+        <strong>最省事：</strong>在电脑端「设置 → 云端同步」点「🔑 复制同步钥匙」→ 发到手机微信 → 手机打开同一网址点「🔓 粘贴同步钥匙」，一步接上并自动恢复全部内容。
       </div>
       <label style="margin-top:10px">存储后端</label>
       <select id="syncProvider">
@@ -3355,8 +3356,8 @@
       </select>
       <label style="margin-top:10px">GitHub Token（Personal Access Token，需勾 gist 权限）</label>
       <input type="password" id="syncApiKey" value="${esc(sc.apiKey)}" placeholder="ghp_...（完整 40 位；GitHub → Settings → Developer settings → Tokens）">
-      <label style="margin-top:10px">同步密码（可选 · 建议留空）</label>
-      <input type="password" id="syncPass" value="${esc(sc.passphrase)}" placeholder="建议留空；若填写，请务必抄下来存好——忘记=数据打不开">
+      <label style="margin-top:10px">同步密码（本工作台云端已加密 → 必须填：三件套里 $2a$10$ 开头那 60 位那串）</label>
+      <input type="password" id="syncPass" value="${esc(sc.passphrase)}" placeholder="填三件套里 $2a$10$… 开头那串（不是留空！留空解不开云端数据）">
       <label style="margin-top:10px">仓库 ID（可选 · 留空=新建；另一台设备填此 ID 可共用同一份数据）</label>
       <input type="text" id="syncBinId" value="${esc(sc.binId)}" placeholder="留空则新建云端仓库；填另一台设备的仓库 ID 即共用">
       <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
@@ -4465,7 +4466,7 @@
       }
       case 'import': { $('#importFile').click(); break; }
       case 'reset': {
-        if (confirm('确定清空全部数据？此操作不可恢复（建议先导出备份）。')) { Store.reset(); ui.week = Store.isoWeek(); render(); toast('已清空'); }
+        if (confirm('确定清空全部数据？此操作不可恢复（建议先导出备份）。')) { Store.reset(); ui.week = Store.isoWeek(); render(); toast('已清空'); if (window.Sync && Sync.getConfig().binId) Sync.push(S(), { force: true }); }
         break;
       }
       /* ---------- 云端同步 ---------- */
@@ -4494,7 +4495,8 @@
           toast('正在从云端拉取现有数据…');
           Sync.pull().then(function (r) {
             if (r.ok && r.state) { try { Store.replaceState(r.state); ui.week = Store.isoWeek(); } catch (e) {} render(); toast('✅ 已接入同步，拉取云端数据'); }
-            else { render(); toast('已接入（云端暂无数据）'); }
+            else if (r.reason === 'empty') { render(); toast('已接入，但云端暂无数据（若这是旧仓库，核对一下仓库 ID 是否粘贴完整）'); }
+            else { render(); toast('⚠️ 已保存设置，但没能拉下云端数据：' + (r.reason || '未知原因')); }
           });
         }
         break;
@@ -4548,7 +4550,8 @@
             if (r.ok && r.state) {
               try { Store.replaceState(r.state); ui.week = Store.isoWeek(); render(); toast('✅ 已接上云端并恢复数据'); }
               catch (e) { toast('数据恢复异常：' + e.message); }
-            } else { render(); toast('已导入钥匙（云端暂未读到数据：' + (r.reason || '') + '）'); }
+            } else if (r.reason === 'empty') { render(); toast('已导入钥匙，但云端暂无数据（核对仓库 ID 是否完整）'); }
+            else { render(); toast('⚠️ 钥匙已导入，但拉取失败：' + (r.reason || '未知原因')); }
           });
         } else {
           toast('钥匙已导入（没有仓库 ID，下次保存同步设置将新建云端仓库）'); render();
