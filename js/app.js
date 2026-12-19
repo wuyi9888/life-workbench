@@ -635,6 +635,66 @@
     return `<span class="qchip" style="background:${color}22;color:${color};border:1px solid ${color}55">${id === '视野' ? '广角' : id + '·' + qLabel(id)}</span>`;
   }
 
+  /* ============================================================
+   * 养生知识 · 饮食调养（2026-12-19 加）
+   * 内容在 js/yangsheng.js（window.YANGSHENG，按天一条）；这里只渲染
+   * ============================================================ */
+  function ysgData() { return (typeof window !== 'undefined' && window.YANGSHENG) ? window.YANGSHENG : null; }
+  function ysgItems() {
+    const y = ysgData();
+    const arr = (y && Array.isArray(y.items)) ? y.items.slice() : [];
+    return arr.filter(function (x) { return x && x.d; }).sort(function (a, b) { return a.d < b.d ? -1 : (a.d > b.d ? 1 : 0); });
+  }
+  function ysgChip(tag) {
+    const CM = { '总纲': '#2C6E9E', '基准': '#2C6E9E', '顺序': '#1D9E75', '时令': '#BA7517', '脾胃': '#BA7517', '食材': '#1D9E75', '误区': '#C0392B', '喝水': '#378ADD', '蛋白': '#1D9E75', '盐油糖': '#C0392B', '主食': '#BA7517', '早餐': '#1D9E75', '聚餐': '#C0392B', '模板': '#2C6E9E', '因人': '#7C7A72' };
+    const c = CM[tag] || '#7C7A72';
+    return '<span class="qchip" style="background:' + c + '22;color:' + c + ';border:1px solid ' + c + '55">' + esc(tag || '知识') + '</span>';
+  }
+  function ysgDateText(d) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+    if (!m) return String(d || '');
+    return Number(m[2]) + '月' + Number(m[3]) + '日';
+  }
+  function renderYangshengCard() {
+    const y = ysgData();
+    const all = ysgItems();
+    if (!all.length) return '';
+    const today = T();
+    let cur = null;
+    all.forEach(function (it) { if (it.d <= today) cur = it; });
+    let isToday = false, isUpcoming = false;
+    if (!cur) { cur = all[0]; isUpcoming = true; } else { isToday = cur.d === today; }
+    const past = all.filter(function (it) { return it.d < cur.d; }).sort(function (a, b) { return a.d < b.d ? 1 : -1; });
+    const lastD = all[all.length - 1].d;
+    const whenText = isUpcoming ? ('开篇 · ' + ysgDateText(cur.d)) : (isToday ? ('今天 · ' + ysgDateText(cur.d)) : ('最新一条 · ' + ysgDateText(cur.d)));
+    const pastHtml = past.length ? `
+      <details class="ysg-past">
+        <summary>📚 往期 ${past.length} 条（点开回看）</summary>
+        ${past.map(function (it) {
+          return `<details class="camp-hist"><summary>${esc(ysgDateText(it.d))} · ${esc(it.t || '')}</summary>
+            <div class="ysg-body">${mdLite(it.body || '')}</div>
+            ${it.src ? '<div class="ysg-src">📖 出处：' + mdInline(it.src) + '</div>' : ''}
+          </details>`;
+        }).join('')}
+      </details>` : '';
+    return `
+    <div class="card">
+      <h2>🌿 养生知识 · ${esc(y.series || '饮食调养')} <span class="sub" style="font-size:12px;color:var(--muted)">· 每天一条 · 带出处</span></h2>
+      <div class="note">${esc(y.note || '')} 已排到 ${esc(ysgDateText(lastD))}（共 ${all.length} 条）。</div>
+      <div class="ysg-today">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <span class="ysg-when">${esc(whenText)}</span>
+          ${ysgChip(cur.tag)}
+        </div>
+        <div class="ysg-title">${esc(cur.t || '')}</div>
+        ${cur.lead ? '<div class="ysg-lead">' + esc(cur.lead) + '</div>' : ''}
+        <div class="ysg-body">${mdLite(cur.body || '')}</div>
+        ${cur.src ? '<div class="ysg-src">📖 出处：' + mdInline(cur.src) + '</div>' : ''}
+      </div>
+      ${pastHtml}
+    </div>`;
+  }
+
   function renderCamp() {
     const s = S();
     // 兜底：与 ensureCamp 同款防御，确保旧 state 也能正常渲染（2026-09-06 bugfix）
@@ -643,7 +703,7 @@
     const c = s.camp;
     if (!c.current) {
       const hasHistory = (c.history || []).length > 0;
-      return `
+      return renderYangshengCard() + `
       <div class="card">
         <h2>🔥 主题阅读营 <span class="sub" style="font-size:12px;color:var(--muted)">· 30 天 · 一个问题 · 一套书池 · 一个出口</span></h2>
         <div class="note">玩法：围绕一个<strong>真问题</strong>定主题 → 精读 4 本主线 + 略读其余、查阅工具书 → 每本书都绑定一个子问题当"出口"，随时记想法 → 每周日 15 分钟轻复盘 → 期末一键 AI 汇总成「新认识 + 可实践清单」。</div>
@@ -716,7 +776,7 @@
       </div>`;
     }).join('');
 
-    return `
+    return renderYangshengCard() + `
     <div class="card">
       <h2>🔥 主题阅读营 · 第${cur.round}期 <span class="sub" style="font-size:12px;color:var(--muted)">· ${campDays()}</span>
         <span style="margin-left:auto;display:flex;gap:4px;font-size:13px;font-weight:500">
