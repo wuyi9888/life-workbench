@@ -1370,6 +1370,11 @@ label { font-size: 13px; color: var(--muted); font-weight: 600; display: block; 
 .ysg-past > summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--primary); padding: 6px 0; }
 .ysg-past .camp-hist { margin-top: 4px; }
 .ysg-past .ysg-body { font-size: 13.5px; padding: 4px 0 2px; }
+/* 2026-12-22：养生知识「读完」标记（像格局线那样打卡） */
+.ysg-today.is-read { border-color: rgba(29, 158, 117, .45); }
+.ysg-ok { font-size: 12px; font-weight: 700; color: var(--good); background: rgba(29, 158, 117, .10); border-radius: 99px; padding: 1px 8px; }
+.ysg-done { margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ysg-mini-ok { font-size: 11px; font-weight: 700; color: #1D9E75; margin-right: 4px; }
 @media (max-width: 820px) {
   .ysg-today { padding: 10px 12px; }
   .ysg-title { font-size: 15px; }

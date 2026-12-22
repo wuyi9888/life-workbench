@@ -104,6 +104,10 @@
       growth: {
         records: {} // { 'sushi-1': { done:true, at:'2026-10-09', out:'我的一句话', outAt:'' } }
       },
+      // —— 养生知识「读完」标记（2026-12-22 加；内容在 js/yangsheng.js）——
+      yangsheng: {
+        read: {} // { '2026-12-19': '2026-12-22 23:35' }，key = 该条的日期 d
+      },
       reports: [], // 洞察报告历史：{ id, type:'week'|'month', period, copy, createdAt }
       aiQuotes: {}, // 专属每日寄语缓存 { '2026-08-03': { text, src, from } }
       todos: [], // 待办清单：{ id, text, note, done, createdAt }
@@ -211,6 +215,9 @@
         });
         // 升级：洞察报告
         state.reports = state.reports || [];
+        // 升级：养生知识读完标记（2026-12-22 加，旧备份没有）
+        state.yangsheng = state.yangsheng && typeof state.yangsheng === 'object' ? state.yangsheng : { read: {} };
+        state.yangsheng.read = state.yangsheng.read && typeof state.yangsheng.read === 'object' ? state.yangsheng.read : {};
         // 升级：专属寄语缓存
         state.aiQuotes = state.aiQuotes || {};
         // 升级：待办清单

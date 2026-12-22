@@ -655,11 +655,28 @@
     if (!m) return String(d || '');
     return Number(m[2]) + '月' + Number(m[3]) + '日';
   }
+  /* 2026-12-22：养生知识「读完」标记（五一：像格局线那样，读完能点一下打卡）
+   * 存 S().yangsheng.read = { 条目的日期 d: 'YYYY-MM-DD HH:mm' }；取消就 delete，不动内容文件。 */
+  function ysgReadMap() {
+    const s = S();
+    if (!s.yangsheng || typeof s.yangsheng !== 'object') s.yangsheng = { read: {} };
+    if (!s.yangsheng.read || typeof s.yangsheng.read !== 'object') s.yangsheng.read = {};
+    return s.yangsheng.read;
+  }
+  function ysgDoneBtn(it) {
+    const at = ysgReadMap()[it.d];
+    return '<div class="ysg-done">'
+      + '<button class="btn ' + (at ? '' : 'primary') + ' sm" data-action="ysg-read" data-id="' + esc(it.d) + '">'
+      + (at ? '↺ 取消已读' : '✓ 读完了，打卡') + '</button>'
+      + '</div>';
+  }
   function renderYangshengCard() {
     const y = ysgData();
     const all = ysgItems();
     if (!all.length) return '';
     const today = T();
+    const readMap = ysgReadMap();
+    const readN = all.filter(function (it) { return !!readMap[it.d]; }).length;
     let cur = null;
     all.forEach(function (it) { if (it.d <= today) cur = it; });
     let isToday = false, isUpcoming = false;
@@ -668,28 +685,32 @@
     const lastD = all[all.length - 1].d;
     const whenText = isUpcoming ? ('开篇 · ' + ysgDateText(cur.d)) : (isToday ? ('今天 · ' + ysgDateText(cur.d)) : ('最新一条 · ' + ysgDateText(cur.d)));
     const pastHtml = past.length ? `
-      <details class="ysg-past">
+      <details class="ysg-past" data-ysg-list="1"${ui.ysgListOpen ? ' open' : ''}>
         <summary>📚 往期 ${past.length} 条（点开回看）</summary>
         ${past.map(function (it) {
-          return `<details class="camp-hist"><summary>${esc(ysgDateText(it.d))} · ${esc(it.t || '')}</summary>
+          const rd = readMap[it.d];
+          return `<details class="camp-hist" data-ysg-past="${esc(it.d)}"${(ui.ysgOpen && ui.ysgOpen[it.d]) ? ' open' : ''}><summary>${rd ? '<span class="ysg-mini-ok">✓ 已读</span>' : ''}${esc(ysgDateText(it.d))} · ${esc(it.t || '')}</summary>
             <div class="ysg-body">${mdLite(it.body || '')}</div>
             ${it.src ? '<div class="ysg-src">📖 出处：' + mdInline(it.src) + '</div>' : ''}
+            ${ysgDoneBtn(it)}
           </details>`;
         }).join('')}
       </details>` : '';
     return `
     <div class="card">
       <h2>🌿 养生知识 · ${esc(y.series || '饮食调养')} <span class="sub" style="font-size:12px;color:var(--muted)">· 每天一条 · 带出处</span></h2>
-      <div class="note">${esc(y.note || '')} 已排到 ${esc(ysgDateText(lastD))}（共 ${all.length} 条）。</div>
-      <div class="ysg-today">
+      <div class="note">${esc(y.note || '')} 已排到 ${esc(ysgDateText(lastD))}（共 ${all.length} 条 · 已读 ${readN} 条）。</div>
+      <div class="ysg-today${readMap[cur.d] ? ' is-read' : ''}">
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
           <span class="ysg-when">${esc(whenText)}</span>
           ${ysgChip(cur.tag)}
+          ${readMap[cur.d] ? '<span class="ysg-ok">✓ 已读 · ' + esc(String(readMap[cur.d]).slice(5, 16)) + '</span>' : ''}
         </div>
         <div class="ysg-title">${esc(cur.t || '')}</div>
         ${cur.lead ? '<div class="ysg-lead">' + esc(cur.lead) + '</div>' : ''}
         <div class="ysg-body">${mdLite(cur.body || '')}</div>
         ${cur.src ? '<div class="ysg-src">📖 出处：' + mdInline(cur.src) + '</div>' : ''}
+        ${ysgDoneBtn(cur)}
       </div>
       ${pastHtml}
     </div>`;
@@ -4797,6 +4818,13 @@
         render();
         break;
       }
+      case 'ysg-read': {
+        // 2026-12-22：养生知识「读完」标记（id = 该条的日期 d）
+        const rm = ysgReadMap();
+        if (rm[id]) { delete rm[id]; Store.save(); render(); toast('已取消这一条的已读标记'); }
+        else { rm[id] = fmtStamp(); Store.save(); render(); toast('✓ 读完打卡 · 已标记这一条 🌿'); }
+        break;
+      }
     }
   }
 
@@ -5262,6 +5290,13 @@
     document.addEventListener('change', e => {
       const t = e.target.closest('[data-change]'); if (!t) return; handleChange(t.dataset.change, t, e);
     });
+    // 2026-12-22：记住养生「往期」的折叠状态，点「已读」重绘时不被折回去
+    document.addEventListener('toggle', e => {
+      const el = e.target;
+      if (!el || !el.dataset) return;
+      if (el.dataset.ysgPast) { ui.ysgOpen = ui.ysgOpen || {}; ui.ysgOpen[el.dataset.ysgPast] = el.open; }
+      else if (el.dataset.ysgList) { ui.ysgListOpen = el.open; }
+    }, true);
     window.addEventListener('resize', () => { try { renderNav(); } catch (e) {} });
     $('#importFile').addEventListener('change', e => {
       const file = e.target.files[0]; if (!file) return;
