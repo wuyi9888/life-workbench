@@ -1375,3 +1375,36 @@ label { font-size: 13px; color: var(--muted); font-weight: 600; display: block; 
   .ysg-title { font-size: 15px; }
   .ysg-body { font-size: 13.5px; }
 }
+
+/* ---- 2026-12-22 临时：格局线「重读二次记录」（gd-rr-*）----
+   她重读旧集时记「今天读了几集、读到哪」。重读完就删（见 app.js gdReread* 注释）。 */
+.card.gd-rr { border-left: 3px solid var(--primary); }
+.gd-rr-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gd-rr-head h2 { margin: 0; }
+.gd-rr-tag { font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.gd-rr-intro { margin: 6px 0 10px; line-height: 1.7; }
+.gd-rr-stats { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+.gd-rr-stat { background: var(--surface-2); border-radius: 10px; padding: 8px 12px; min-width: 112px; display: flex; flex-direction: column; }
+.gd-rr-stat b { font-size: 22px; line-height: 1.15; color: var(--primary); }
+.gd-rr-stat span { font-size: 12px; color: var(--muted); }
+.gd-rr-stat.small { justify-content: center; font-size: 12px; color: var(--muted); border: 1px dashed var(--border); background: transparent; }
+.gd-rr-prog { margin-top: 8px; font-size: 13px; line-height: 1.8; }
+.gd-rr-today-ok { color: var(--good); font-weight: 700; }
+.gd-rr-todaybox { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--primary-soft); }
+.gd-rr-t-day { font-size: 12px; font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+.gd-rr-line { font-size: 13px; line-height: 1.8; }
+.gd-rr-arc { font-weight: 700; }
+.gd-rr-here { color: var(--muted); margin-left: 6px; }
+.gd-rr-empty { font-size: 12.5px; color: var(--muted); }
+.gd-rr-log { margin-top: 10px; }
+.gd-rr-log > summary { cursor: pointer; font-size: 12.5px; color: var(--muted); font-weight: 600; outline: none; }
+.gd-rr-day { margin-top: 8px; }
+.gd-rr-dayh { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+.btn.gd-rr-btn { padding: 3px 8px; font-size: 11.5px; line-height: 1.5; border-radius: 7px; white-space: nowrap; }
+.btn.gd-rr-btn.on { background: var(--good); border-color: var(--good); color: #fff; }
+@media (max-width: 820px) {
+  .gd-rr-stat { min-width: 96px; padding: 7px 10px; }
+  .gd-rr-stat b { font-size: 19px; }
+  .gd-rr-stat.small { flex: 1 1 100%; }
+  .gd-rr-here { display: block; margin-left: 0; }
+}

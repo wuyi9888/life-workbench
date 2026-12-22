@@ -1020,6 +1020,124 @@
     if (!v) return '';
     return v.length <= 10 ? v : v.slice(0, 16).replace('T', ' ');
   }
+  /* ============================================================
+   * 2026-12-22 临时：格局线「重读二次记录」
+   * 她重读以前读过的集（如毛线前 20 集）时，原日期是旧的，想知道
+   * 「今天读了几集、读到哪了」。在旧集那一行点「↺ 重读」→ 把当天日期
+   * 记进 r.rr = ['YYYY-MM-DD', …]（独立字段，不动 done/at/out 原打卡）。
+   * ★等她把旧集都重读完要删掉时：删本段 gdReread* 函数 + gdRereadCard +
+   *   gdListRows / gdEpisodeCard 里的 gdRereadBtn 两处 + case 'growth-reread' +
+   *   css 里 gd-rr* 样式即可（数据留着无害）。
+   * ============================================================ */
+  function gdRereadOf(key) { const r = gdRec(key); return Array.isArray(r.rr) ? r.rr : []; }
+  function gdRereadBtn(arc, ep) {
+    if (!ep.date || ep.date >= T()) return ''; // 只对「日期在之前」的旧集开放
+    const key = gdKey(arc.key, ep.seq);
+    const rr = gdRereadOf(key), on = rr.indexOf(T()) >= 0;
+    const unit = arc.unit || '集';
+    return '<button class="btn sm gd-rr-btn' + (on ? ' on' : '') + '" data-action="growth-reread" data-id="' + key + '"'
+      + ' title="' + (on ? '今天已记重读，点一下取消' : '记成「今天重读了这一' + unit + '」') + '">'
+      + (on ? '✓ 今日已重读' : '↺ 重读') + '</button>';
+  }
+  // [1,2,3,5] → '1–3、5'
+  function gdSeqRange(nums) {
+    const a = nums.slice().sort(function (x, y) { return x - y; });
+    const out = []; let i = 0;
+    while (i < a.length) {
+      let j = i;
+      while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++;
+      out.push(i === j ? String(a[i]) : a[i] + '–' + a[j]);
+      i = j + 1;
+    }
+    return out.join('、');
+  }
+  function gdRereadStats() {
+    const g = G() || { arcs: [] };
+    const today = T();
+    const all = [], byDay = {};
+    (g.arcs || []).forEach(function (a) {
+      gdArcEps(a).forEach(function (e) {
+        const k = gdKey(a.key, e.seq);
+        const rr = gdRereadOf(k);
+        if (!rr.length) return;
+        const dates = rr.map(function (d) { return String(d).slice(0, 10); })
+          .filter(function (d, i, arr) { return d && arr.indexOf(d) === i; });
+        const it = { arc: a, ep: e, key: k, dates: dates, today: dates.indexOf(today) >= 0 };
+        all.push(it);
+        dates.forEach(function (d) {
+          if (!byDay[d]) byDay[d] = { date: d, items: [] };
+          byDay[d].items.push(it);
+        });
+      });
+    });
+    const days = Object.keys(byDay).sort().reverse().map(function (d) { return byDay[d]; });
+    return { all: all, days: days, todayDay: byDay[today] || null, todayCount: byDay[today] ? byDay[today].items.length : 0 };
+  }
+  // 某一天读了哪些（按线分组 + 读到第几集）
+  function gdRereadDayHtml(day) {
+    if (!day || !day.items.length) return '';
+    const groups = [];
+    day.items.slice().sort(function (x, y) { return x.ep.seq - y.ep.seq; }).forEach(function (it) {
+      let gr = groups.filter(function (x) { return x.arc === it.arc; })[0];
+      if (!gr) { gr = { arc: it.arc, eps: [] }; groups.push(gr); }
+      gr.eps.push(it.ep);
+    });
+    return groups.map(function (gr) {
+      const unit = gr.arc.unit || '集';
+      const seqs = gr.eps.map(function (e) { return e.seq; });
+      const last = gr.eps[gr.eps.length - 1];
+      return '<div class="gd-rr-line"><span class="gd-rr-arc">' + esc(gr.arc.name) + '线</span> · 第 <b>' + gdSeqRange(seqs) + '</b> ' + unit
+        + '（' + seqs.length + ' ' + unit + '）<span class="gd-rr-here">读到第 ' + last.seq + ' ' + unit + '《' + esc(last.title) + '》</span></div>';
+    }).join('');
+  }
+  function gdRereadCard() {
+    const st = gdRereadStats();
+    const today = T();
+    const lastDay = st.days[0] || null;
+    const lastTxt = lastDay
+      ? (lastDay.date === today ? '今天' : lastDay.date.slice(5)) + ' 重读 ' + lastDay.items.length + ' 集'
+      : '还没记过';
+    const todayHtml = st.todayDay ? gdRereadDayHtml(st.todayDay)
+      : '<div class="gd-rr-empty">今天还没记重读——读过了就点下方总表那一行的「↺ 重读」。</div>';
+    // 每条线累计重读进度
+    const byArc = [];
+    st.all.forEach(function (it) {
+      let a = byArc.filter(function (x) { return x.arc === it.arc; })[0];
+      if (!a) { a = { arc: it.arc, items: [] }; byArc.push(a); }
+      a.items.push(it);
+    });
+    const progHtml = byArc.map(function (a) {
+      const unit = a.arc.unit || '集';
+      const epsN = gdArcEps(a.arc).length;
+      const items = a.items.slice().sort(function (x, y) { return x.ep.seq - y.ep.seq; });
+      const maxEp = items[items.length - 1].ep;
+      const tItems = items.filter(function (x) { return x.today; });
+      return '<div class="gd-rr-prog"><b>' + esc(a.arc.name) + '线</b> · 累计重读 <b>' + items.length + '</b> ' + unit + (epsN ? ' / ' + epsN : '')
+        + ' · 最远读到第 ' + maxEp.seq + ' ' + unit + '《' + esc(maxEp.title) + '》'
+        + (tItems.length ? ' · <span class="gd-rr-today-ok">今天 ' + tItems.length + ' ' + unit + '，读到第 ' + tItems[tItems.length - 1].ep.seq + ' ' + unit + '</span>' : '')
+        + '</div>';
+    }).join('');
+    const prevDays = st.days.filter(function (d) { return d.date !== today; });
+    const logHtml = prevDays.length
+      ? '<details class="gd-rr-log"><summary>🗓 之前几天的重读 · 共 ' + prevDays.length + ' 天</summary>'
+        + prevDays.map(function (d) {
+          return '<div class="gd-rr-day"><div class="gd-rr-dayh">' + esc(d.date.slice(5)) + ' · ' + d.items.length + ' 集</div>' + gdRereadDayHtml(d) + '</div>';
+        }).join('')
+        + '</details>'
+      : '';
+    return '<div class="card gd-rr">'
+      + '<div class="gd-rr-head"><h2>↺ 重读记录</h2><span class="gd-rr-tag">临时功能</span></div>'
+      + '<div class="note gd-rr-intro">重读以前读过的集时，在下方总表对应那一行点 <b>↺ 重读</b>：这里会记下<b>今天读了几集、读到第几集</b>。原来的打卡日期不会动；等这批旧集重读完，这个功能就撤掉。</div>'
+      + '<div class="gd-rr-stats">'
+      + '<div class="gd-rr-stat main"><b>' + st.todayCount + '</b><span>今天重读（集）</span></div>'
+      + '<div class="gd-rr-stat"><b>' + st.all.length + '</b><span>累计重读过的集数</span></div>'
+      + '<div class="gd-rr-stat small">最近：' + esc(lastTxt) + '</div>'
+      + '</div>'
+      + progHtml
+      + '<div class="gd-rr-todaybox"><div class="gd-rr-t-day">今天的重读</div>' + todayHtml + '</div>'
+      + logHtml
+      + '</div>';
+  }
   // 轻量 Markdown：## 小标题 / > 引用 / - 列表 / **加粗**
   function mdInline(t) { return esc(t).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>'); }
   function mdLite(md) {
@@ -1237,6 +1355,7 @@
       + '<div class="gd-actions">'
       + '<button class="btn ' + (r.done ? '' : 'primary') + ' sm" data-action="growth-toggle" data-id="' + key + '">'
       + (r.done ? '↺ 取消已读' : '✓ 读完了，打卡') + '</button>'
+      + gdRereadBtn(arc, ep) // 2026-12-22 临时：重读二次记录
       + '</div>'
       + gdOutForm(key, r)
       + gdWorksHtml(ep)
@@ -1256,6 +1375,7 @@
         + '<span class="gd-row-s' + (!r.done && e.date && e.date > T() ? ' later' : '') + '">'
         + (r.done ? ('✓ ' + esc(gdAtText(r.at) ? gdAtText(r.at).slice(5) : '已读'))
           : (e.date && e.date > T() ? '备着' : '未读')) + '</span>'
+        + gdRereadBtn(arc, e) // 2026-12-22 临时：重读二次记录
         + '<button class="btn sm" data-action="growth-open" data-id="' + k + '">' + (isOpen ? '收起' : '展开') + '</button>'
         + '</div>'
         + (isOpen ? '<div class="gd-row-body">' + gdEpisodeCard(arc, e, {}) + '</div>' : '')
@@ -1660,7 +1780,7 @@
 
     // ---- 我的痕迹（2026-10-09 起不再单列）：痕迹就在每张集的卡片里「留一点痕迹」下方，
     //      留在页面最底部会离当天那集太远——五一要求去掉这块独立卡片。
-    return hero + mainHtml + sideHtml + archHtml;
+    return hero + gdRereadCard() + mainHtml + sideHtml + archHtml;
   }
 
   function renderGoals() {
@@ -4663,6 +4783,17 @@
       case 'growth-redo': {
         // 「今天完成」面板里的「重读这一集」——用独立的开关，免得和总表那张一起展开
         ui.gdRedo[id] = !ui.gdRedo[id];
+        render();
+        break;
+      }
+      case 'growth-reread': {
+        // 2026-12-22 临时：重读二次记录。rr = 重读过的日期数组，不碰原打卡 done/at/out。
+        const rr0 = gdRec(id).rr;
+        const rr1 = Array.isArray(rr0) ? rr0.slice() : [];
+        const td = T();
+        const at = rr1.indexOf(td);
+        if (at >= 0) { rr1.splice(at, 1); gdSave(id, { rr: rr1 }); toast('已取消今天的重读记录'); }
+        else { rr1.push(td); gdSave(id, { rr: rr1 }); toast('↺ 记上了：今天重读过这一集'); }
         render();
         break;
       }
