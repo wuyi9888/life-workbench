@@ -1114,12 +1114,15 @@
   function gdRereadCard() {
     const st = gdRereadStats();
     const today = T();
+    const yst = Store.addDays(today, -1); // 2026-12-23：昨天重读的默认摊开给她看（她以为记录没了）
     const lastDay = st.days[0] || null;
     const lastTxt = lastDay
-      ? (lastDay.date === today ? '今天' : lastDay.date.slice(5)) + ' 重读 ' + lastDay.items.length + ' 集'
+      ? (lastDay.date === today ? '今天' : (lastDay.date === yst ? '昨天' : lastDay.date.slice(5))) + ' 重读 ' + lastDay.items.length + ' 集'
       : '还没记过';
+    const ystDay = st.days.filter(function (d) { return d.date === yst; })[0] || null;
     const todayHtml = st.todayDay ? gdRereadDayHtml(st.todayDay)
-      : '<div class="gd-rr-empty">今天还没记重读——读过了就点下方总表那一行的「↺ 重读」。</div>';
+      : '<div class="gd-rr-empty">今天还没记重读——读过了就点下方总表那一行的「↺ 重读」。'
+        + (ystDay ? '（昨天重读的 ' + ystDay.items.length + ' 集还在，见下面「之前的重读」。）' : '') + '</div>';
     // 每条线累计重读进度
     const byArc = [];
     st.all.forEach(function (it) {
@@ -1140,9 +1143,10 @@
     }).join('');
     const prevDays = st.days.filter(function (d) { return d.date !== today; });
     const logHtml = prevDays.length
-      ? '<details class="gd-rr-log"><summary>🗓 之前几天的重读 · 共 ' + prevDays.length + ' 天</summary>'
+      ? '<details class="gd-rr-log" open><summary>🗓 之前的重读 · 共 ' + prevDays.length + ' 天</summary>'
         + prevDays.map(function (d) {
-          return '<div class="gd-rr-day"><div class="gd-rr-dayh">' + esc(d.date.slice(5)) + ' · ' + d.items.length + ' 集</div>' + gdRereadDayHtml(d) + '</div>';
+          const dl = d.date === yst ? '昨天（' + d.date.slice(5) + '）' : d.date.slice(5);
+          return '<div class="gd-rr-day"><div class="gd-rr-dayh">' + esc(dl) + ' · ' + d.items.length + ' 集</div>' + gdRereadDayHtml(d) + '</div>';
         }).join('')
         + '</details>'
       : '';
