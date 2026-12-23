@@ -1054,11 +1054,26 @@
   function gdRereadBtn(arc, ep) {
     if (!ep.date || ep.date >= T()) return ''; // 只对「日期在之前」的旧集开放
     const key = gdKey(arc.key, ep.seq);
-    const rr = gdRereadOf(key), on = rr.indexOf(T()) >= 0;
+    const rr = gdRereadOf(key), today = T(), on = rr.indexOf(today) >= 0;
     const unit = arc.unit || '集';
-    return '<button class="btn sm gd-rr-btn' + (on ? ' on' : '') + '" data-action="growth-reread" data-id="' + key + '"'
-      + ' title="' + (on ? '今天已记重读，点一下取消' : '记成「今天重读了这一' + unit + '」') + '">'
-      + (on ? '✓ 今日已重读' : '↺ 重读') + '</button>';
+    // 2026-12-23：她反馈「昨天按过重读按钮的那几集，今天按钮又变回原样、没痕迹」
+    // → 之前重读过的也留个印：按钮写「✓ 重读过 12-22」（浅绿），点一下=今天也重读了；再点=只取消今天
+    const past = rr.map(function (d) { return String(d).slice(0, 10); })
+      .filter(function (d, i, arr) { return d && d !== today && arr.indexOf(d) === i; }).sort();
+    const pastShort = past.map(function (d) { return d.slice(5); });
+    const pastTxt = pastShort.length === 1 ? pastShort[0] : (pastShort.length > 1 ? pastShort.length + ' 天' : '');
+    let cls = '', label = '↺ 重读', tip = '记成「今天重读了这一' + unit + '」';
+    if (on) {
+      cls = ' on';
+      label = '✓ 今日已重读' + (pastShort.length ? ' · 共' + (pastShort.length + 1) + '天' : '');
+      tip = '今天已记重读，点一下取消今天的' + (pastShort.length ? '（之前重读的日期保留）' : '');
+    } else if (pastShort.length) {
+      cls = ' has';
+      label = '✓ 重读过 ' + pastTxt;
+      tip = '之前重读过（' + pastShort.join('、') + '）；今天也重读了就点一下';
+    }
+    return '<button class="btn sm gd-rr-btn' + cls + '" data-action="growth-reread" data-id="' + esc(key) + '"'
+      + ' title="' + esc(tip) + '">' + esc(label) + '</button>';
   }
   // [1,2,3,5] → '1–3、5'
   function gdSeqRange(nums) {

@@ -1407,6 +1407,9 @@ label { font-size: 13px; color: var(--muted); font-weight: 600; display: block; 
 .gd-rr-dayh { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
 .btn.gd-rr-btn { padding: 3px 8px; font-size: 11.5px; line-height: 1.5; border-radius: 7px; white-space: nowrap; }
 .btn.gd-rr-btn.on { background: var(--good); border-color: var(--good); color: #fff; }
+/* 2026-12-23：之前重读过（不是今天）——浅绿留痕，区别于今日的实心绿 */
+.btn.gd-rr-btn.has { color: #2a7a5f; border-color: rgba(29, 158, 117, .55); background: rgba(29, 158, 117, .12); }
+.btn.gd-rr-btn.has:hover { color: #1f6b52; border-color: #1D9E75; }
 @media (max-width: 820px) {
   .gd-rr-stat { min-width: 96px; padding: 7px 10px; }
   .gd-rr-stat b { font-size: 19px; }
